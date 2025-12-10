@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>RAG Assistant</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- Marked.js for Markdown -> HTML -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+  <style>
+    :root {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color-scheme: light dark;
+      --bg: #0f172a;
+      --card-bg: #020617;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.12);
+      --border-subtle: rgba(148, 163, 184, 0.3);
+      --text-main: #e5e7eb;
+      --text-muted: #9ca3af;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #1d293b 0, #020617 50%, #020617 100%);
+      color: var(--text-main);
+      display: flex;
+      justify-content: center;
+      align-items: stretch;
+      padding: 1rem;
+    }
+
+    .shell {
+      max-width: 1000px;
+      width: 100%;
+      margin: auto;
+    }
+
+    .card {
+      background: rgba(15, 23, 42, 0.92);
+      border-radius: 16px;
+      padding: 1.5rem;
+      border: 1px solid var(--border-subtle);
+      box-shadow:
+        0 24px 60px rgba(15, 23, 42, 0.8),
+        0 0 0 1px rgba(15, 23, 42, 0.9);
+      backdrop-filter: blur(14px);
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+      flex-wrap: wrap;
+    }
+
+    .title-group h1 {
+      font-size: clamp(1.4rem, 2vw + 0.8rem, 1.9rem);
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .title-badge {
+      font-size: 0.75rem;
+      padding: 0.15rem 0.6rem;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      color: var(--text-muted);
+    }
+
+    .subtitle {
+      margin: 0.25rem 0 0;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .pill {
+      font-size: 0.75rem;
+      border-radius: 999px;
+      padding: 0.2rem 0.6rem;
+      background: var(--accent-soft);
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      color: #e0f2fe;
+      white-space: nowrap;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1.1fr 1.1fr;
+      gap: 1.5rem;
+      align-items: start;
+    }
+
+    @media (max-width: 800px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .section-title {
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 0.4rem;
+    }
+
+    .input-card, .output-card {
+      background: radial-gradient(circle at top left, rgba(56, 189, 248, 0.08), transparent 55%),
+                  radial-gradient(circle at bottom right, rgba(59, 130, 246, 0.05), transparent 50%),
+                  var(--card-bg);
+      border-radius: 14px;
+      border: 1px solid rgba(15, 23, 42, 0.9);
+      padding: 0.9rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .input-inner, .output-inner {
+      border-radius: 12px;
+      border: 1px solid rgba(51, 65, 85, 0.8);
+      padding: 0.75rem;
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.8), rgba(15, 23, 42, 0.95));
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 92px;
+      border-radius: 10px;
+      border: 1px solid rgba(51, 65, 85, 0.85);
+      background: rgba(15, 23, 42, 0.9);
+      color: var(--text-main);
+      padding: 0.6rem 0.7rem;
+      font-size: 0.9rem;
+      resize: vertical;
+      outline: none;
+      transition: border 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+    }
+
+    textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.6);
+      background: rgba(15, 23, 42, 0.95);
+    }
+
+    .controls-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      margin-top: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    label {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    select {
+      background: rgba(15, 23, 42, 0.9);
+      border-radius: 999px;
+      border: 1px solid rgba(51, 65, 85, 0.9);
+      color: var(--text-main);
+      padding: 0.15rem 0.6rem;
+      font-size: 0.8rem;
+      outline: none;
+    }
+
+    button {
+      border-radius: 999px;
+      border: none;
+      padding: 0.45rem 1.2rem;
+      font-size: 0.9rem;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      background: linear-gradient(135deg, #0ea5e9, #2563eb);
+      color: #f9fafb;
+      box-shadow:
+        0 10px 25px rgba(37, 99, 235, 0.65),
+        0 0 0 1px rgba(56, 189, 248, 0.4);
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.08s ease;
+      white-space: nowrap;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.05);
+      box-shadow:
+        0 12px 30px rgba(37, 99, 235, 0.8),
+        0 0 0 1px rgba(56, 189, 248, 0.55);
+    }
+
+    button:active {
+      transform: translateY(0);
+      box-shadow:
+        0 5px 15px rgba(15, 23, 42, 0.9),
+        0 0 0 1px rgba(56, 189, 248, 0.4);
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+    }
+
+    .status {
+      font-size: 0.78rem;
+      min-height: 1em;
+      color: var(--text-muted);
+      margin-top: 0.25rem;
+    }
+
+    .status.error {
+      color: #fca5a5;
+    }
+
+    .answer-label {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 0.25rem;
+    }
+
+    .answer-text {
+      font-size: 0.9rem;
+      line-height: 1.55;
+      white-space: normal;
+      max-height: 240px;
+      overflow-y: auto;
+      padding-right: 0.25rem;
+    }
+
+    /* Markdown styling inside answer */
+    .answer-text h1,
+    .answer-text h2,
+    .answer-text h3,
+    .answer-text h4 {
+      margin-top: 0.7rem;
+      margin-bottom: 0.3rem;
+      font-weight: 600;
+      line-height: 1.3;
+    }
+
+    .answer-text h1 { font-size: 1.15rem; }
+    .answer-text h2 { font-size: 1.05rem; }
+    .answer-text h3 { font-size: 0.98rem; }
+    .answer-text h4 { font-size: 0.94rem; }
+
+    .answer-text p {
+      margin: 0.3rem 0;
+    }
+
+    .answer-text ul,
+    .answer-text ol {
+      padding-left: 1.2rem;
+      margin: 0.3rem 0 0.4rem;
+    }
+
+    .answer-text li {
+      margin: 0.15rem 0;
+    }
+
+    .answer-text strong {
+      font-weight: 600;
+    }
+
+    .answer-text code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-size: 0.8rem;
+      background: rgba(15, 23, 42, 0.9);
+      padding: 0.05rem 0.25rem;
+      border-radius: 4px;
+      border: 1px solid rgba(51, 65, 85, 0.8);
+    }
+
+    .answer-text pre code {
+      display: block;
+      padding: 0.5rem;
+      overflow-x: auto;
+    }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.3rem;
+      margin-bottom: 0.25rem;
+      margin-top: 0.55rem;
+    }
+
+    .chip {
+      font-size: 0.7rem;
+      border-radius: 999px;
+      border: 1px solid rgba(71, 85, 105, 0.9);
+      padding: 0.18rem 0.5rem;
+      color: var(--text-muted);
+      background: rgba(15, 23, 42, 0.9);
+    }
+
+    .chunks-list {
+      margin-top: 0.35rem;
+      max-height: 220px;
+      overflow-y: auto;
+      padding-right: 0.25rem;
+    }
+
+    .chunk-card {
+      border-radius: 10px;
+      border: 1px solid rgba(30, 64, 175, 0.9);
+      padding: 0.5rem 0.55rem;
+      margin-bottom: 0.45rem;
+      background: radial-gradient(circle at top left, rgba(37, 99, 235, 0.16), transparent 50%),
+                  rgba(15, 23, 42, 0.96);
+    }
+
+    .chunk-header {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.25rem;
+      font-size: 0.75rem;
+    }
+
+    .chunk-source {
+      color: #bfdbfe;
+    }
+
+    .chunk-score {
+      color: var(--text-muted);
+    }
+
+    .chunk-body {
+      font-size: 0.8rem;
+      color: var(--text-main);
+      white-space: pre-wrap;
+    }
+
+    .badge-small {
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.7);
+      font-size: 0.65rem;
+      padding: 0.05rem 0.4rem;
+      color: var(--text-muted);
+    }
+
+    .footer {
+      margin-top: 1rem;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: #22c55e;
+      box-shadow: 0 0 0 5px rgba(34, 197, 94, 0.15);
+      display: inline-block;
+      margin-right: 0.25rem;
+    }
+
+    .spinner {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2px solid rgba(148, 163, 184, 0.3);
+      border-top-color: var(--accent);
+      animation: spin 0.6s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .upload-card {
+      margin-bottom: 0.75rem;
+      padding: 0.55rem 0.6rem;
+      border-radius: 10px;
+      border: 1px dashed rgba(75, 85, 99, 0.85);
+      background: radial-gradient(circle at top left, rgba(56,189,248,0.1), transparent 60%),
+                  rgba(15, 23, 42, 0.9);
+      font-size: 0.8rem;
+    }
+
+    .upload-row {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 0.4rem;
+      flex-wrap: wrap;
+    }
+
+    input[type="file"] {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      max-width: 250px;
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="card">
+      <div class="header">
+        <div class="title-group">
+          <h1>
+            <span>RAG Assistant</span>
+            <span class="title-badge">PDF-aware</span>
+          </h1>
+          <p class="subtitle">
+            Upload PDFs and ask questions over them. The backend handles retrieval &amp; LLM; this page is your simple UI.
+          </p>
+        </div>
+        <div class="pill">
+          <span class="dot"></span>Online
+        </div>
+      </div>
+
+      <div class="layout">
+        <!-- LEFT: Upload + Input -->
+        <section>
+          <div class="section-title">Documents &amp; Query</div>
+          <div class="input-card">
+            <div class="input-inner">
+              <!-- Upload area -->
+              <div class="upload-card">
+                <div><strong>Upload PDF</strong> to ingest into the vector store.</div>
+                <div class="upload-row">
+                  <input type="file" id="pdfFileInput" accept="application/pdf" />
+                  <button id="uploadButton">
+                    <span>Upload</span>
+                    <span class="mono">⇪</span>
+                  </button>
+                  <span id="uploadSpinner" class="spinner" style="display:none;"></span>
+                </div>
+                <div id="uploadStatus" class="status"></div>
+              </div>
+
+              <!-- Query area -->
+              <textarea
+                id="queryInput"
+                placeholder="Example: Summarize the main contributions of the paper."
+              ></textarea>
+
+              <div class="controls-row">
+                <label>
+                  <span>Top-K chunks</span>
+                  <select id="topKSelect">
+                    <option value="3">3</option>
+                    <option value="5" selected>5</option>
+                    <option value="8">8</option>
+                    <option value="10">10</option>
+                  </select>
+                </label>
+                <div style="display:flex; align-items:center; gap:0.4rem;">
+                  <span id="querySpinner" class="spinner" style="display:none;"></span>
+                  <button id="askButton">
+                    <span>Ask LLM</span>
+                    <span class="mono">↩</span>
+                  </button>
+                </div>
+              </div>
+              <div id="status" class="status"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- RIGHT: Output -->
+        <section>
+          <div class="section-title">Response</div>
+          <div class="output-card">
+            <div class="output-inner">
+              <div class="answer-label">LLM Answer</div>
+              <div id="answer" class="answer-text">
+                <p>1) Upload at least one PDF on the left.</p>
+                <p>2) Ask a question about your documents.</p>
+                <p>3) The answer and the context chunks will appear here.</p>
+              </div>
+
+              <div style="margin-top:0.7rem; border-top:1px solid rgba(51,65,85,0.8); padding-top:0.55rem;">
+                <div class="chips">
+                  <span class="chip">Context chunks</span>
+                  <span class="chip mono" id="chunksCount">0</span>
+                </div>
+                <div id="chunksContainer" class="chunks-list"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="footer">
+        <div>
+          <span class="badge-small">API</span>
+          <span class="mono">POST /api/upload · POST /api/query</span>
+        </div>
+        <div>
+          Backend: FastAPI · ChromaDB · OpenAI • Frontend: Vanilla HTML/CSS/JS
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const apiBase = "/api";
+
+    const queryInput = document.getElementById("queryInput");
+    const askButton = document.getElementById("askButton");
+    const topKSelect = document.getElementById("topKSelect");
+    const statusEl = document.getElementById("status");
+    const answerEl = document.getElementById("answer");
+    const chunksContainer = document.getElementById("chunksContainer");
+    const chunksCountEl = document.getElementById("chunksCount");
+    const querySpinner = document.getElementById("querySpinner");
+
+    const pdfFileInput = document.getElementById("pdfFileInput");
+    const uploadButton = document.getElementById("uploadButton");
+    const uploadStatusEl = document.getElementById("uploadStatus");
+    const uploadSpinner = document.getElementById("uploadSpinner");
+
+    function setQueryLoading(isLoading, message = "") {
+      askButton.disabled = isLoading;
+      querySpinner.style.display = isLoading ? "inline-block" : "none";
+      statusEl.textContent = message;
+      statusEl.classList.toggle("error", false);
+    }
+
+    function setQueryError(message) {
+      askButton.disabled = false;
+      querySpinner.style.display = "none";
+      statusEl.textContent = message;
+      statusEl.classList.add("error");
+    }
+
+    function setUploadLoading(isLoading, message = "") {
+      uploadButton.disabled = isLoading;
+      uploadSpinner.style.display = isLoading ? "inline-block" : "none";
+      uploadStatusEl.textContent = message;
+      uploadStatusEl.classList.toggle("error", false);
+    }
+
+    function setUploadError(message) {
+      uploadButton.disabled = false;
+      uploadSpinner.style.display = "none";
+      uploadStatusEl.textContent = message;
+      uploadStatusEl.classList.add("error");
+    }
+
+    async function sendQuery() {
+      const query = queryInput.value.trim();
+      const topK = parseInt(topKSelect.value, 10);
+
+      if (!query) {
+        setQueryError("Please type a question before sending.");
+        return;
+      }
+
+      setQueryLoading(true, "Querying backend with RAG…");
+
+      try {
+        const res = await fetch(`${apiBase}/query`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ query, top_k: topK }),
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          const msg = data.detail || `Request failed with status ${res.status}`;
+          setQueryError(msg);
+          return;
+        }
+
+        // Update answer - render as Markdown
+        const answerMarkdown = data.answer || "(No answer returned)";
+        answerEl.innerHTML = window.marked.parse(answerMarkdown);
+
+        // Update chunks
+        chunksContainer.innerHTML = "";
+        const chunks = Array.isArray(data.retrieved_chunks) ? data.retrieved_chunks : [];
+        chunksCountEl.textContent = chunks.length;
+
+        chunks.forEach((chunk, idx) => {
+          const div = document.createElement("div");
+          div.className = "chunk-card";
+
+          const source = (chunk.metadata && chunk.metadata.source) || "Unknown";
+          const page = (chunk.metadata && chunk.metadata.page) ?? "N/A";
+          const score = typeof chunk.score === "number"
+            ? chunk.score.toFixed(4)
+            : String(chunk.score ?? "");
+
+          div.innerHTML = `
+            <div class="chunk-header">
+              <div class="chunk-source">#${idx + 1} · ${escapeHtml(source)} (p.${escapeHtml(String(page))})</div>
+              <div class="chunk-score mono">score: ${escapeHtml(score)}</div>
+            </div>
+            <div class="chunk-body">${escapeHtml(chunk.text || "")}</div>
+          `;
+          chunksContainer.appendChild(div);
+        });
+
+        setQueryLoading(false, chunks.length ? "Answer generated using retrieved context." : "No context found, answer may be generic.");
+      } catch (err) {
+        console.error(err);
+        setQueryError("Could not reach the backend. Is the FastAPI server running?");
+      }
+    }
+
+    async function uploadPdf() {
+      const file = pdfFileInput.files[0];
+      if (!file) {
+        setUploadError("Please select a PDF file to upload.");
+        return;
+      }
+
+      if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+        setUploadError("Only PDF files are supported.");
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append("file", file);
+
+      setUploadLoading(true, "Uploading and ingesting PDF…");
+
+      try {
+        const res = await fetch(`${apiBase}/upload`, {
+          method: "POST",
+          body: formData,
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          const msg = data.detail || `Upload failed with status ${res.status}`;
+          setUploadError(msg);
+          return;
+        }
+
+        uploadStatusEl.textContent = data.message || "Upload completed.";
+        uploadButton.disabled = false;
+        uploadSpinner.style.display = "none";
+        uploadStatusEl.classList.remove("error");
+      } catch (err) {
+        console.error(err);
+        setUploadError("Could not upload file. Check your server logs.");
+      }
+    }
+
+    function escapeHtml(text) {
+      const map = {
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;",
+      };
+      return String(text).replace(/[&<>"']/g, (m) => map[m]);
+    }
+
+    askButton.addEventListener("click", sendQuery);
+    uploadButton.addEventListener("click", uploadPdf);
+
+    // Send on Ctrl+Enter / Cmd+Enter
+    queryInput.addEventListener("keydown", (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+        e.preventDefault();
+        sendQuery();
+      }
+    });
+  </script>
+</body>
+</html>

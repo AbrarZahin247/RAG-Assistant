@@ -1,0 +1,9 @@
+fastapi
+uvicorn[standard]
+openai>=1.0.0
+tiktoken
+chromadb
+pypdf
+pydantic>=2.0.0
+pydantic-settings
+python-multipart
